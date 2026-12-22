@@ -1,0 +1,35 @@
+node_modules
+.venv/
+.astro/
+dist/*
+!dist/.gitkeep
+.env
+.env.*
+!.env.example
+
+# Local Netlify folder
+.netlify
+
+# Artefactos de Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Log del preview local
+preview.log
+
+# --- Solo local: obra de Cultura y Desarrollo (visor 3D «Un clavo») -------
+# Se conserva en esta carpeta pero NO viaja al repositorio ibagueconka/bitacora.
+src/pages/visor/
+src/content/blog/un-clavo-soc-ficcion-plastica.mdx
+tests/
+public/models/
+public/video/
+public/vendor/
+public/images/Un-clavo-soc.webp
+public/images/visor-un-clavo-og.png
+public/images/dimitri_guzman.webp
+
+# Planificación local de tareas (no se publica)
+tasks/

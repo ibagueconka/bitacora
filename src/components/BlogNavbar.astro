@@ -1,0 +1,500 @@
+---
+/* src/components/BlogNavbar.astro */
+const { contactHref = '/#contacto' } = Astro.props;
+
+// Ingreso al panel propio: solo se muestra si hay PUBLIC_PANEL_URL configurada.
+// Sin ella no hay panel aún y el enlace «Entrar» no se emite.
+const panelBase = (import.meta.env.PUBLIC_PANEL_URL || '').replace(/\/+$/, '');
+const entrarHref = panelBase ? `${panelBase}/login` : '';
+
+// Contacto: sin endpoint de correo (API o Formspree) no hay formulario y el
+// enlace «Contacto» no se emite (mismo criterio que ContactForm).
+const hayCorreo = Boolean(
+  (import.meta.env.PUBLIC_API_URL || '').trim() || (import.meta.env.PUBLIC_FORMSPREE_ID || '').trim()
+);
+---
+<nav class="blog-navbar">
+  <div class="navbar-container">
+    <!-- El logotipo enlaza al portal principal -->
+    <a href="https://ibaque.org" class="navbar-brand" aria-label="IbaQué? — ir al portal principal">
+      <img src="/img/IbaQue.svg" alt="IbaQué?" />
+    </a>
+    
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation">
+      <span class="sr-only">Abrir menú</span>
+      <span aria-hidden="true" class="menu-icon">☰</span>
+    </button>
+
+    <!-- Enlaces directos y simplificados -->
+<ul class="navbar-links" id="primary-navigation">
+  <li><a href="/">Inicio</a></li>
+  <li class="nav-item-desplegable">
+    <button
+      class="nav-desplegable-toggle"
+      type="button"
+      aria-expanded="false"
+      aria-controls="nav-explorar"
+    >
+      Explorar <span aria-hidden="true" class="flecha">▾</span>
+    </button>
+    <ul class="nav-desplegable" id="nav-explorar" hidden>
+      <li><a href="/categorias/">Categorías</a></li>
+      <li><a href="/tags/">Etiquetas</a></li>
+      <li><a href="/archivo/">Archivo</a></li>
+      <li><a href="/autores/">Autores</a></li>
+      <li><a href="/rss.xml">RSS</a></li>
+    </ul>
+  </li>
+  <li><a href="/acerca/">Acerca de</a></li>
+  {hayCorreo && (
+    <li>
+      <a href={contactHref} class="nav-btn">
+        Contacto
+      </a>
+    </li>
+  )}
+  {entrarHref && <li><a href={entrarHref} class="nav-entrar">Entrar</a></li>}
+  <li><button class="theme-toggle" type="button" aria-pressed="false">Tema</button></li>
+  <li class="text-size-controls" aria-label="Tamaño de texto">
+    <button type="button" data-text-size="smaller" aria-label="Reducir tamaño de texto">A−</button>
+    <button type="button" data-text-size="reset" aria-label="Restablecer tamaño de texto">A</button>
+    <button type="button" data-text-size="larger" aria-label="Aumentar tamaño de texto">A+</button>
+  </li>
+</ul>
+  </div>
+</nav>
+
+<style>
+  /* Menú flotante superior específico para el Blog */
+  .blog-navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 65px;
+    background-color: var(--color-bg, #ffffff);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    border-bottom: 1px solid var(--color-border, #e4d7cf);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+  }
+
+  .navbar-container {
+    width: 100%;
+    max-width: 850px; /* Alineado perfectamente con el ancho de lectura del blog */
+    margin: 0 auto;
+    padding: 0 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .navbar-brand {
+    align-items: center;
+    display: inline-flex;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--color-secondary, #9a5f3f);
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .navbar-brand img {
+    height: 46px;
+    margin-right: 0.65rem;
+    object-fit: contain;
+    width: auto;
+    transform-origin: left center;
+  }
+
+  .navbar-links {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.7rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .menu-toggle {
+    background: transparent;
+    border: 1px solid var(--color-border, #e4d7cf);
+    border-radius: 0.4rem;
+    color: var(--color-primary, #24130f);
+    cursor: pointer;
+    display: none;
+    font-size: 1.35rem;
+    line-height: 1;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .menu-toggle:focus-visible,
+  .navbar-links a:focus-visible,
+  .navbar-links button:focus-visible {
+    outline: 3px solid var(--color-secondary, #9a5f3f);
+    outline-offset: 3px;
+  }
+
+  .sr-only {
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .navbar-links a {
+    color: var(--color-text, #3f302b);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .navbar-links a:hover {
+    color: var(--color-secondary, #9a5f3f);
+  }
+
+  /* Desplegable «Explorar» */
+  .nav-item-desplegable {
+    position: relative;
+  }
+
+  .nav-desplegable-toggle {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--color-text, #3f302b);
+    cursor: pointer;
+    display: inline-flex;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    gap: 0.25rem;
+    padding: 0;
+    transition: color 0.2s ease;
+  }
+
+  .nav-desplegable-toggle:hover,
+  .nav-desplegable-toggle[aria-expanded='true'] {
+    color: var(--color-secondary, #9a5f3f);
+  }
+
+  .nav-desplegable-toggle .flecha {
+    font-size: 0.75rem;
+    transition: transform 0.2s ease;
+  }
+
+  .nav-desplegable-toggle[aria-expanded='true'] .flecha {
+    transform: rotate(180deg);
+  }
+
+  .nav-desplegable {
+    background: var(--color-bg, #ffffff);
+    border: 1px solid var(--color-border, #e4d7cf);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    left: 0;
+    list-style: none;
+    margin: 0;
+    min-width: 11rem;
+    opacity: 1;
+    padding: 0.4rem;
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    transform: translateY(0);
+    transition: opacity 0.2s ease, transform 0.2s ease, display 0.2s allow-discrete;
+    z-index: 1001;
+  }
+
+  .nav-desplegable[hidden] {
+    display: none;
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  @starting-style {
+    .nav-desplegable:not([hidden]) {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  .nav-desplegable a {
+    border-radius: 4px;
+    display: block;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .nav-desplegable a:hover {
+    background-color: var(--color-bg-alt, #f8f1ec);
+  }
+
+  .nav-desplegable-toggle:focus-visible,
+  .nav-entrar:focus-visible {
+    outline: 3px solid var(--color-secondary, #9a5f3f);
+    outline-offset: 3px;
+  }
+
+  /* Botón de Contacto */
+  .navbar-links .nav-btn {
+    background-color: var(--color-primary, #24130f);
+    color: var(--color-on-primary, #ffffff);
+    padding: 0.28rem 0.65rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    transition: background-color 0.2s ease;
+  }
+
+  .theme-toggle {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.45rem;
+  }
+
+  .text-size-controls {
+    gap: 0.1rem;
+  }
+
+  .text-size-controls button {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.18rem 0.3rem;
+  }
+
+  .navbar-links .nav-btn:hover {
+    background-color: var(--color-secondary, #9a5f3f);
+    color: var(--color-on-primary, #ffffff);
+    text-decoration: none;
+  }
+
+  /* Ingreso al panel: enlace sobrio con borde, no compite con Contacto */
+  .navbar-links .nav-entrar {
+    border: 1px solid var(--color-primary, #24130f);
+    border-radius: 4px;
+    color: var(--color-primary, #24130f);
+    font-size: 0.75rem;
+    padding: 0.24rem 0.6rem;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .navbar-links .nav-entrar:hover {
+    background-color: var(--color-primary, #24130f);
+    color: var(--color-on-primary, #ffffff);
+  }
+
+  @media (max-width: 560px) {
+    .navbar-container {
+      padding: 0 1rem;
+    }
+
+    .navbar-brand img {
+      height: 42px;
+      margin-right: 0.45rem;
+      width: auto;
+      transform-origin: left center;
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: auto;
+      margin-right: 0.5rem;
+    }
+
+    .navbar-links {
+      background: var(--color-bg, #ffffff);
+      border-bottom: 1px solid var(--color-border, #e4d7cf);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+      display: none;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.2rem;
+      left: 0;
+      padding: 0.75rem 1rem 1rem;
+      position: absolute;
+      right: 0;
+      top: 65px;
+    }
+
+    .navbar-links[data-open='true'] {
+      display: flex;
+    }
+
+    .navbar-links a {
+      display: block;
+      font-size: 0.85rem;
+      padding: 0.6rem 0.25rem;
+    }
+
+    .navbar-links .nav-btn {
+      align-self: flex-start;
+      text-align: center;
+      width: fit-content;
+    }
+
+    /* En el menú móvil el desplegable se despliega en línea */
+    .nav-desplegable {
+      background: transparent;
+      border: 0;
+      border-left: 2px solid var(--color-border, #e4d7cf);
+      border-radius: 0;
+      box-shadow: none;
+      margin: 0.1rem 0 0.3rem 0.75rem;
+      min-width: 0;
+      padding: 0 0 0 0.6rem;
+      position: static;
+    }
+
+    .nav-desplegable a {
+      font-size: 0.85rem;
+      padding: 0.5rem 0.25rem;
+    }
+
+    .navbar-links .nav-entrar {
+      align-self: flex-start;
+      text-align: center;
+      width: fit-content;
+    }
+  }
+</style>
+<script is:inline>
+  /*
+   * Con <ClientRouter /> este script corre una sola vez por sesión, así que
+   * todo el init se ancla a astro:page-load (se dispara también en la carga
+   * inicial). En cada navegación se aborta el AbortController anterior: solo
+   * sobreviven los binds de document/window de la página vigente. Los binds a
+   * elementos no necesitan señal (el DOM viejo se descarta entero) pero sí se
+   * re-capturan, porque el swap reemplaza <html> y el navbar.
+   * El guard window.__bitacoraNavEvitaDoble evita registrar el listener dos veces
+   * si Astro volviera a ejecutar este inline.
+   */
+  if (!window.__bitacoraNavEvitaDoble) {
+    window.__bitacoraNavEvitaDoble = true;
+    let navCtrl = new AbortController();
+
+    document.addEventListener('astro:page-load', () => {
+      navCtrl.abort();
+      navCtrl = new AbortController();
+      const signal = navCtrl.signal;
+
+      const menuButton = document.querySelector('.menu-toggle');
+      const navigation = document.querySelector('#primary-navigation');
+      const navbar = menuButton?.closest('.blog-navbar');
+      const menuLabel = menuButton?.querySelector('.sr-only');
+      const closeMenu = () => {
+        navigation?.removeAttribute('data-open');
+        menuButton?.setAttribute('aria-expanded', 'false');
+        if (menuLabel) menuLabel.textContent = 'Abrir menú';
+      };
+
+      menuButton?.addEventListener('click', () => {
+        const isOpen = navigation?.getAttribute('data-open') === 'true';
+        if (isOpen) {
+          closeMenu();
+          return;
+        }
+        navigation?.setAttribute('data-open', 'true');
+        menuButton.setAttribute('aria-expanded', 'true');
+        if (menuLabel) menuLabel.textContent = 'Cerrar menú';
+      });
+
+      document.addEventListener('pointerdown', (event) => {
+        if (
+          navigation?.getAttribute('data-open') === 'true' &&
+          navbar &&
+          event.target instanceof Node &&
+          !navbar.contains(event.target)
+        ) {
+          closeMenu();
+        }
+      }, { signal });
+
+      /* Desplegable «Explorar»: clic, teclado, clic fuera y Escape */
+      const explorarToggle = document.querySelector('.nav-desplegable-toggle');
+      const explorarMenu = document.querySelector('#nav-explorar');
+      const explorarItem = explorarToggle?.closest('.nav-item-desplegable');
+      const openExplorar = () => {
+        explorarMenu?.removeAttribute('hidden');
+        explorarToggle?.setAttribute('aria-expanded', 'true');
+      };
+      const closeExplorar = () => {
+        explorarMenu?.setAttribute('hidden', '');
+        explorarToggle?.setAttribute('aria-expanded', 'false');
+      };
+
+      explorarToggle?.addEventListener('click', () => {
+        const isOpen = explorarToggle.getAttribute('aria-expanded') === 'true';
+        if (isOpen) closeExplorar();
+        else openExplorar();
+      });
+
+      explorarMenu?.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', closeExplorar);
+      });
+
+      document.addEventListener('pointerdown', (event) => {
+        if (
+          explorarToggle?.getAttribute('aria-expanded') === 'true' &&
+          explorarItem &&
+          event.target instanceof Node &&
+          !explorarItem.contains(event.target)
+        ) {
+          closeExplorar();
+        }
+      }, { signal });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          closeMenu();
+          closeExplorar();
+        }
+      }, { signal });
+
+      navigation?.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', closeMenu);
+      });
+
+      const themeButton = document.querySelector('.theme-toggle');
+      const root = document.documentElement;
+      const storedTheme = localStorage.getItem('bitacora-theme');
+      if (storedTheme === 'dark' || storedTheme === 'light') root.dataset.theme = storedTheme;
+      const syncThemeButton = () => {
+        const dark = root.dataset.theme === 'dark';
+        themeButton?.setAttribute('aria-pressed', String(dark));
+        if (themeButton) themeButton.textContent = dark ? 'Claro' : 'Oscuro';
+      };
+      syncThemeButton();
+      themeButton?.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        localStorage.setItem('bitacora-theme', next);
+        document
+          .querySelector('meta[name="color-scheme"]')
+          ?.setAttribute('content', next);
+        syncThemeButton();
+        closeMenu();
+      });
+      const storedTextSize = localStorage.getItem('bitacora-text-size');
+      if (storedTextSize === 'larger' || storedTextSize === 'smaller') root.dataset.textSize = storedTextSize;
+      document.querySelectorAll('[data-text-size]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const value = button.getAttribute('data-text-size');
+          if (value === 'reset') {
+            delete root.dataset.textSize;
+            localStorage.removeItem('bitacora-text-size');
+          } else if (value) {
+            root.dataset.textSize = value;
+            localStorage.setItem('bitacora-text-size', value);
+          }
+        });
+      });
+    });
+  }
+</script>

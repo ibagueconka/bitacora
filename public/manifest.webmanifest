@@ -1,0 +1,17 @@
+{
+  "name": "La Bitácora — IbaQué?",
+  "short_name": "La Bitácora",
+  "lang": "es-CO",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffdfb",
+  "theme_color": "#24130f",
+  "icons": [
+    {
+      "src": "/img/IbaQue.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

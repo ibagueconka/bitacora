@@ -1,0 +1,113 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const title = 'Acerca de | La Bitácora';
+const description =
+  'Qué es La Bitácora, el espacio editorial de IbaQué?: su línea editorial, cómo se organiza el contenido y dónde seguirlo.';
+---
+
+<Layout title={title} description={description}>
+  <div class="blog-container archive-page">
+    <header class="page-heading">
+      <p class="eyebrow">Acerca de</p>
+      <h1>La Bitácora, el espacio editorial de IbaQué?</h1>
+      <p>Un espacio de preguntas, crónicas y cultura desde Ibagué, Tolima.</p>
+    </header>
+
+    <div class="about-intro">
+      <section class="about-section">
+        <h2>Qué es La Bitácora</h2>
+        <p>
+          La Bitácora acaba de estrenarse. Aquí se publicarán crónicas,
+          ensayos, reseñas y conversaciones en torno a Ibagué, el Tolima y
+          todo lo que una pregunta bien hecha puede abrir.
+        </p>
+        <p>
+          Mientras llegan los primeros textos, el sitio ya funciona por
+          completo: buscador, categorías, etiquetas y archivo están listos
+          para cuando llegue el contenido.
+        </p>
+      </section>
+
+      <section class="about-section">
+        <h2>Qué encontrarás</h2>
+        <p>
+          Todo el contenido estará organizado por <a href="/categorias/">categorías</a>,
+          <a href="/tags/">etiquetas</a> y <a href="/archivo/">fecha de publicación</a>,
+          con un <a href="/autores/">directorio de autores</a> para seguir la
+          producción de cada participante. También puedes suscribirte al
+          <a href="/rss.xml">RSS</a> del sitio.
+        </p>
+      </section>
+
+      <section class="about-section">
+        <h2>Participa</h2>
+        <p>
+          La Bitácora es un espacio abierto: si quieres publicar aquí, entra
+          al <a href="https://ibaque.org" rel="noopener noreferrer">portal de IbaQué?</a>
+          y déjanos tu propuesta. Actualizamos el sitio con cada nueva
+          publicación.
+        </p>
+      </section>
+    </div>
+
+    <section class="about-section">
+      <h2>Detrás de La Bitácora</h2>
+      <p>
+        La Bitácora forma parte de <strong>IbaQué?</strong>, el portal de
+        preguntas, crónicas y cultura de Ibagué. Allí están la identidad del
+        proyecto, sus secciones y todo lo que publicamos más allá de estos
+        textos.
+      </p>
+      <p class="about-links">
+        <a href="https://ibaque.org" rel="noopener noreferrer">
+          Conoce IbaQué? →
+        </a>
+        <a href="/autores/">Autores de La Bitácora →</a>
+      </p>
+    </section>
+  </div>
+</Layout>
+
+<style>
+  .about-section {
+    margin-bottom: 2.25rem;
+  }
+
+  .about-section h2 {
+    margin-bottom: 0.75rem;
+  }
+
+  .about-section p {
+    line-height: 1.75;
+  }
+
+  .about-intro {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2.25rem;
+  }
+
+  .about-intro .about-section {
+    margin-bottom: 0;
+    padding: 1.25rem;
+    background: var(--color-bg-alt);
+    border-radius: 0 0 0.75rem 0.75rem;
+  }
+
+  .about-intro .about-section h2 {
+    font-size: 1.25rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .about-intro .about-section p:last-child {
+    margin-bottom: 0;
+  }
+
+  .about-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+  }
+</style>

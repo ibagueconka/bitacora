@@ -1,0 +1,662 @@
+---
+import { getCollection } from 'astro:content';
+import ContactForm from '../components/ContactForm.astro';
+import SubscribeWidget from '../components/SubscribeWidget.astro';
+import BackToTop from '../components/BackToTop.astro';
+import PostMedia from '../components/PostMedia.astro';
+import Layout from '../layouts/Layout.astro';
+import { formatDate } from '../lib/formatDate';
+import { slugify } from '../lib/slugify';
+import { HOME_PAGE_SIZE } from '../lib/pagination';
+import { getPostImage, getPostVideo } from '../lib/postImage';
+import { resolveAuthor, resolveAuthorImage } from '../lib/author';
+
+// 1. Force Astro to fetch all entries inside the src/content/blog/ folder
+const posts = await getCollection('blog', (entry) => !entry.data.draft);
+const authors = await getCollection('autores');
+const getAuthorBio = (post: (typeof posts)[number]) =>
+  resolveAuthor(authors, post.data.authorSlug, post.data.author)?.body ||
+  post.data.authorBio ||
+  'Biografía del autor próximamente.';
+
+const getAuthorImage = (post: (typeof posts)[number]) =>
+  resolveAuthorImage(authors, {
+    authorSlug: post.data.authorSlug,
+    author: post.data.author,
+    authorImage: post.data.authorImage,
+  });
+
+const getReadingMinutes = (body?: string) => Math.max(1, Math.ceil((body?.split(/\s+/).filter(Boolean).length ?? 0) / 200));
+
+const getPostSortTimestamp = (post: (typeof posts)[number]) => {
+  const createdAt = post.data.createdAt ? new Date(post.data.createdAt).getTime() : null;
+  return createdAt ?? new Date(post.data.pubDate).getTime();
+};
+
+// 2. Sort the articles by the blog-entry date, with pubDate as fallback
+const sortedPosts = posts
+  .map((post) => ({
+    ...post,
+    data: {
+      ...post.data,
+      image: getPostImage(post),
+    },
+    video: getPostVideo(post),
+    readingMinutes: getReadingMinutes(post.body),
+    searchText: [
+      post.data.title,
+      post.data.description,
+      post.data.category.join(' '),
+      post.data.tags.join(' '),
+      post.body || '',
+    ]
+      .join(' ')
+      .toLowerCase()
+      .replace(/[#[\]()*_`~]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  }))
+  .sort((a, b) => getPostSortTimestamp(b) - getPostSortTimestamp(a));
+
+// Divide un arreglo en bloques para los carruseles (2 tarjetas por bloque)
+function enBloques<T>(arr: T[], size = 2): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
+const authorList = [...new Set(sortedPosts.map((post) => post.data.author))].sort((a, b) => a.localeCompare(b));
+// Categorías existentes (en minúscula y únicas) para el filtro de portada
+const categoryList = [
+  ...new Set(sortedPosts.flatMap((post) => post.data.category.map((c) => c.toLowerCase()))),
+].sort((a, b) => a.localeCompare(b));
+const latestPost = sortedPosts[0] ?? null;
+// Destacados: todos los marcados como featured (aunque estén más allá de la primera página)
+const featuredPosts = sortedPosts.filter((post) => post.data.featured && post.id !== latestPost?.id);
+// Anteriores: todo lo anterior al artículo reciente, SIN repetir los destacados
+// (los destacados ya tienen su propio bloque arriba — Dirección A, 19/10/2026)
+const regularPosts = sortedPosts.filter((post) => post.id !== latestPost?.id && !post.data.featured);
+const bloquesDestacados = enBloques(featuredPosts);
+const bloquesAnteriores = enBloques(regularPosts);
+
+// Piezas interactivas (visores 3D): no son posts de la colección `blog`, pero
+// siguen el mismo patrón que el resto de la portada — se ordenan de más
+// reciente a más antigua por `fecha` y se acumulan en un carrusel (una pieza
+// por bloque). Para publicar una nueva basta con empujarla a este array.
+//
+// Pieza local: solo se emite con PUBLIC_PIEZA_LOCAL=1 (en un `.env` local,
+// gitignored). En CI y en producción el array sale vacío → la portada no
+// pinta la sección y el sitio queda sin obra ajena.
+const piezasInteractivas = (import.meta.env.PUBLIC_PIEZA_LOCAL ? [
+    {
+        slug: 'un-clavo',
+        id: 'visor/un-clavo',
+        titulo: 'Un clavo... s.o.c. · visor 3D',
+        imagen: '/images/Un-clavo-soc.webp',
+        autor: 'Rafael Dimitri Guzmán Camacho',
+        autorSlug: 'rafael-dimitri-guzman-camacho',
+        autorImagen: '/images/dimitri_guzman.webp',
+        fecha: '2026-11-07',
+        meta: 'Realidad aumentada · 5,08 MB',
+        resumen:
+            'Escultura del artículo <a href="/un-clavo-soc-ficcion-plastica/">“Un clavo... s.o.c - Ficción plástica”</a> obra del año 1995, en tres dimensiones. Gírala, acércala y —si tu móvil lo permite— colócala a escala real en tu espacio.',
+        cta: { href: '/visor/un-clavo/', texto: 'Abrir el visor →' },
+        search: 'un clavo visor 3d escultura realidad aumentada rafael dimitri guzman camacho arte',
+        category: 'visor 3d|arte',
+        // El artículo que le da bio y avatar a la pieza (misma fuente que el
+        // resto de la portada, para que no haya dos versiones de la ficha).
+        postRelacionado: 'un-clavo-soc-ficcion-plastica',
+    },
+] : []).sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
+
+const bloquesPiezas = enBloques(piezasInteractivas, 1);
+
+const postDePieza = (pieza: (typeof piezasInteractivas)[number]) =>
+    sortedPosts.find((post) => post.id === pieza.postRelacionado) ?? null;
+const imagenDePieza = (pieza: (typeof piezasInteractivas)[number]) => {
+    const post = postDePieza(pieza);
+    return post ? getAuthorImage(post) : pieza.autorImagen;
+};
+const bioDePieza = (pieza: (typeof piezasInteractivas)[number]) => {
+    const post = postDePieza(pieza);
+    return post ? getAuthorBio(post) : 'Biografía del autor próximamente.';
+};
+
+const pageCount = Math.ceil(sortedPosts.length / HOME_PAGE_SIZE);
+
+// Schema del sitio: va calculado aquí, no en el marcado, porque es donde
+// Astro.site está disponible. Es lo que le permite a Google mostrar
+// enlaces de sitio y entender que el blog tiene buscador.
+const siteUrl = new URL('/', Astro.site ?? Astro.url).href;
+const websiteSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'La Bitácora — IbaQué?',
+    description: 'Preguntas, crónicas y cultura desde Ibagué, Tolima.',
+    url: siteUrl,
+    inLanguage: 'es-CO',
+    potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+            '@type': 'EntryPoint',
+            urlTemplate: new URL('/archivo/?q={search_term_string}', Astro.site ?? Astro.url).href,
+        },
+        'query-input': 'required name=search_term_string',
+    },
+};
+---
+
+<Layout
+    title="La Bitácora | IbaQué?"
+    description="Preguntas, crónicas y cultura desde Ibagué, Tolima."
+>
+    <Fragment slot="head">
+        <script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} />
+    </Fragment>
+    <div class="blog-container">
+        <header class="blog-header">
+            <h1 class="visually-hidden">La Bitácora — IbaQué?</h1>
+            <img
+                src="/images/banner.png"
+                alt="La Bitácora — un espacio de IbaQué?"
+                class="home-banner"
+                width="1600"
+                height="533"
+                fetchpriority="high"
+                decoding="async"
+            />
+        </header>
+
+        <div class="blog-search-wrap" aria-label="Buscar artículos del blog">
+            <form id="blog-search-form" class="blog-search-controls" role="search" aria-label="Buscar artículos" data-index-url={`${import.meta.env.BASE_URL}search-index.json`} data-base-url={import.meta.env.BASE_URL}>
+                <label class="visually-hidden" for="blog-search-input">Buscar artículos</label>
+                <input
+                    id="blog-search-input"
+                    class="blog-search-input"
+                    type="search"
+                    placeholder="Título, tema o contenido..."
+                    autocomplete="off"
+                    enterkeyhint="search"
+                    aria-controls="blog-empty-state blog-search-count"
+                />
+                <select id="blog-author-filter" class="blog-author-filter" aria-label="Filtrar por autor">
+                    <option value="">Todos los autores</option>
+                    {authorList.map((author) => (
+                        <option value={author}>{author}</option>
+                    ))}
+                </select>
+                <select id="blog-category-filter" class="blog-author-filter" aria-label="Filtrar por categoría">
+                    <option value="">Todas las categorías</option>
+                    {categoryList.map((category) => (
+                        <option value={category}>{category}</option>
+                    ))}
+                </select>
+            </form>
+            <p id="blog-search-count" class="blog-search-count" aria-live="polite">
+                {sortedPosts.length} elemento{sortedPosts.length === 1 ? '' : 's'} · página 1 de {pageCount}
+            </p>
+            <div id="global-search-results" class="global-search-results" hidden aria-live="polite"></div>
+        </div>
+
+        <main>
+            {sortedPosts.length === 0 ? (
+                <div style="padding: 2rem; background: var(--color-bg-alt); border-radius: 8px; text-align: center;">
+                    <p style="margin: 0; color: #667085;">La Bitácora acaba de estrenarse: todavía no hay artículos publicados. Vuelve pronto.</p>
+                </div>
+            ) : (
+                <>
+                    {latestPost && (
+                        <section class="featured-section latest-section" aria-labelledby="latest-heading">
+                            <div class="featured-header">
+                                <h2 id="latest-heading">Artículo reciente</h2>
+                            </div>
+                            <div class="featured-grid">
+                                <article class="featured-card latest-card" data-search={latestPost.searchText} data-author={latestPost.data.author} data-category={latestPost.data.category.map((c) => c.toLowerCase()).join('|')} data-post-id={latestPost.id}>
+                                    <div class="latest-card-header">
+                                        <span class="featured-badge">Reciente</span>
+                                        <h3>
+                                            <a href={`/${latestPost.id}/`}>{latestPost.data.title}</a>
+                                        </h3>
+                                        <div class="featured-meta">
+                                            <span class="featured-author-line">
+                                                <button class="author-trigger" type="button" aria-label={`Ver biografía de ${latestPost.data.author}`} title={`Abrir biografía de ${latestPost.data.author}`}>
+                                                    <img class="post-author-avatar" src={getAuthorImage(latestPost)} alt={`Foto de ${latestPost.data.author}`} width="28" height="28" loading="lazy" decoding="async" />
+                                                </button>
+                                                <span>Por {latestPost.data.author}</span>
+                                                <button class="author-bio-trigger" type="button" data-author-modal={`author-modal-${latestPost.id}`} aria-label={`Ver biografía de ${latestPost.data.author}`} title={`Abrir biografía de ${latestPost.data.author}`}>ver bio</button>
+                                            </span>
+                                            <time class="post-date" datetime={latestPost.data.pubDate.toISOString()}>{formatDate(latestPost.data.pubDate)} · {latestPost.readingMinutes} min de lectura</time>
+                                        </div>
+                                    </div>
+                                    <div class="latest-card-body">
+                                        <PostMedia
+                                            title={latestPost.data.title}
+                                            image={latestPost.data.image}
+                                            video={latestPost.video}
+                                            variant="latest"
+                                        />
+                                        <div class="latest-card-content">
+                                            <span class="post-category-list">
+                                                {latestPost.data.category.map((category, index) => (
+                                                    <span>
+                                                        {index > 0 && <span aria-hidden="true"> / </span>}
+                                                        <a class="post-category-item" href={`/categorias/${slugify(category)}/`}>{category}</a>
+                                                    </span>
+                                                ))}
+                                            </span>
+                                            <p>{latestPost.data.description}</p>
+                                            <a href={`/${latestPost.id}/`} class="read-more">Leer artículo →</a>
+                                        </div>
+                                    </div>
+                                    <div class="author-modal" id={`author-modal-${latestPost.id}`} hidden aria-hidden="true" role="dialog" aria-modal="true">
+                                        <div class="author-modal-card">
+                                            <div class="author-modal-heading">
+                                                <img class="author-modal-image" src={getAuthorImage(latestPost)} alt={`Foto de ${latestPost.data.author}`} width="72" height="72" loading="lazy" decoding="async" />
+                                                <h2>{latestPost.data.author}</h2>
+                                            </div>
+                                            <p>{getAuthorBio(latestPost)}</p>
+                                            <button class="author-modal-close" type="button">Cerrar</button>
+                                        </div>
+                                    </div>
+                                </article>
+                            </div>
+                        </section>
+                    )}
+
+                    {piezasInteractivas.length > 0 && (
+                        <section class="featured-section visor-section" aria-labelledby="visor-heading">
+                            <div class="featured-header">
+                                <h2 id="visor-heading">Pieza interactiva</h2>
+                                {bloquesPiezas.length > 1 && (
+                                    <>
+                                        <p class="carousel-hint">Desliza o usa las flechas para ver más piezas</p>
+                                        <div class="carousel-nav">
+                                            <button class="carousel-btn prev" type="button" title="Bloque anterior" aria-label="Pieza interactiva: bloque anterior"><span aria-hidden="true">‹</span></button>
+                                            <div class="carousel-dots" aria-label="Pieza interactiva: bloques">
+                                                {bloquesPiezas.map((_, i) => (
+                                                    <button class="carousel-dot" type="button" aria-label={`Pieza interactiva: ir al bloque ${i + 1}`} aria-current={i === 0}></button>
+                                                ))}
+                                            </div>
+                                            <button class="carousel-btn next" type="button" title="Bloque siguiente" aria-label="Pieza interactiva: bloque siguiente"><span aria-hidden="true">›</span></button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                            <div class="carousel" role="region" aria-label="Pieza interactiva, carrusel" tabindex="0">
+                                <div class="carousel-track">
+                                    {bloquesPiezas.map((bloque) => (
+                                        <div class="carousel-slide">
+                                            <div class="featured-grid">
+                                                {bloque.map((pieza) => (
+                                                    <article
+                                                        class="featured-card latest-card"
+                                                        data-search={pieza.search}
+                                                        data-author={pieza.autor}
+                                                        data-category={pieza.category}
+                                                        data-post-id={pieza.id}
+                                                    >
+                                                        <div class="latest-card-header">
+                                                            <span class="featured-badge">Visor 3D</span>
+                                                            <h3><a href={`/${pieza.id}/`}>{pieza.titulo}</a></h3>
+                                                            <div class="featured-meta">
+                                                                <span class="featured-author-line">
+                                                                    <button class="author-trigger" type="button" aria-label={`Ver biografía de ${pieza.autor}`} title={`Abrir biografía de ${pieza.autor}`}>
+                                                                        <img class="post-author-avatar" src={imagenDePieza(pieza)} alt={`Foto de ${pieza.autor}`} width="28" height="28" loading="lazy" decoding="async" />
+                                                                    </button>
+                                                                    <span>Por <a href={`/autores/${pieza.autorSlug}/`}>{pieza.autor}</a></span>
+                                                                    <button class="author-bio-trigger" type="button" data-author-modal={`author-modal-${pieza.slug}`} aria-label={`Ver biografía de ${pieza.autor}`} title={`Abrir biografía de ${pieza.autor}`}>ver bio</button>
+                                                                </span>
+                                                                <time class="post-date" datetime={`${pieza.fecha}T00:00:00.000Z`}>{formatDate(new Date(`${pieza.fecha}T00:00:00.000Z`))} · {pieza.meta}</time>
+                                                            </div>
+                                                        </div>
+                                                        <div class="latest-card-body">
+                                                            <PostMedia title={pieza.titulo} image={pieza.imagen} variant="latest" />
+                                                            <div class="latest-card-content">
+                                                                <p set:html={pieza.resumen} />
+                                                                <a href={pieza.cta.href} class="read-more">{pieza.cta.texto}</a>
+                                                            </div>
+                                                        </div>
+                                                        <div class="author-modal" id={`author-modal-${pieza.slug}`} hidden aria-hidden="true" role="dialog" aria-modal="true">
+                                                            <div class="author-modal-card">
+                                                                <div class="author-modal-heading">
+                                                                    <img class="author-modal-image" src={imagenDePieza(pieza)} alt={`Foto de ${pieza.autor}`} width="72" height="72" loading="lazy" decoding="async" />
+                                                                    <h2>{pieza.autor}</h2>
+                                                                </div>
+                                                                <p>{bioDePieza(pieza)}</p>
+                                                                <button class="author-modal-close" type="button">Cerrar</button>
+                                                            </div>
+                                                        </div>
+                                                    </article>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
+                    {featuredPosts.length > 0 && (
+                        <section class="featured-section older-posts-section" aria-labelledby="featured-heading">
+                            <div class="featured-header">
+                                <h2 id="featured-heading">Artículos destacados</h2>
+                                <p>Temas estratégicos, convocatorias y contenidos de mayor relevancia editorial.</p>
+                                <p class="carousel-hint">Desliza o usa las flechas para ver más artículos</p>
+                                {bloquesDestacados.length > 1 && (
+                                    <div class="carousel-nav">
+                                        <button class="carousel-btn prev" type="button" title="Bloque anterior" aria-label="Artículos destacados: bloque anterior"><span aria-hidden="true">‹</span></button>
+                                        <div class="carousel-dots" aria-label="Artículos destacados: bloques">
+                                            {bloquesDestacados.map((_, i) => (
+                                                <button class="carousel-dot" type="button" aria-label={`Artículos destacados: ir al bloque ${i + 1}`} aria-current={i === 0}></button>
+                                            ))}
+                                        </div>
+                                        <button class="carousel-btn next" type="button" title="Bloque siguiente" aria-label="Artículos destacados: bloque siguiente"><span aria-hidden="true">›</span></button>
+                                    </div>
+                                )}
+                            </div>
+                            <div class="carousel" role="region" aria-label="Artículos destacados, carrusel" tabindex="0">
+                                <div class="carousel-track">
+                                    {bloquesDestacados.map((bloque) => (
+                                    <div class="carousel-slide">
+                                    <ul class="posts-list">
+                                {bloque.map((post) => (
+                                    <li class:list={['post-item', { 'post-item-with-image': Boolean(post.data.image) }]} data-search={post.searchText} data-author={post.data.author} data-category={post.data.category.map((c) => c.toLowerCase()).join('|')} data-post-id={post.id}>
+                                <div class="older-post-content">
+                                {post.data.featured && <span class="featured-badge">Destacado</span>}
+                                <h2>
+                                    <a class="post-title-link" href={`/${post.id}/`}>{post.data.title}</a>
+                                </h2>
+                                <div class="post-meta-inline">
+                                    <span class="post-author-line">
+                                        <button class="author-trigger" type="button" aria-label={`Ver biografía de ${post.data.author}`} title={`Abrir biografía de ${post.data.author}`}>
+                                            <img class="post-author-avatar" src={getAuthorImage(post)} alt={`Foto de ${post.data.author}`} width="28" height="28" loading="lazy" decoding="async" />
+                                        </button>
+                                        <span>Por {post.data.author}</span>
+                                        <button class="author-bio-trigger" type="button" data-author-modal={`author-modal-${post.id}`} aria-label={`Ver biografía de ${post.data.author}`} title={`Abrir biografía de ${post.data.author}`}>ver bio</button>
+                                    </span>
+                                    <time class="post-date" datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)} · {post.readingMinutes} min de lectura</time>
+                                </div>
+                                <span class="post-category-list">
+                                    {post.data.category.map((category, categoryIndex) => (
+                                        <span>
+                                            {categoryIndex > 0 && <span aria-hidden="true"> / </span>}
+                                            <a class="post-category-item" href={`/categorias/${slugify(category)}/`}>{category}</a>
+                                        </span>
+                                    ))}
+                                </span>
+                                <PostMedia title={post.data.title} image={post.data.image} video={post.video} />
+                                <p class="post-description">{post.data.description}</p>
+                                
+                                <a class="read-more" href={`/${post.id}/`}>Leer artículo →</a>
+                                </div>
+                                    </li>
+                                ))}
+                                            </ul>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
+                    <div id="blog-empty-state" class="blog-empty-state" hidden>
+                        <p>No se encontraron artículos que coincidan con tu búsqueda.</p>
+                    </div>
+                    {regularPosts.length > 0 && (
+                        <section class="older-posts-section" aria-labelledby="older-posts-heading">
+                            <div class="featured-header">
+                                <h2 id="older-posts-heading">Artículos anteriores</h2>
+                                <p class="carousel-hint">Desliza o usa las flechas para ver más artículos</p>
+                                {bloquesAnteriores.length > 1 && (
+                                    <div class="carousel-nav">
+                                        <button class="carousel-btn prev" type="button" title="Bloque anterior" aria-label="Artículos anteriores: bloque anterior"><span aria-hidden="true">‹</span></button>
+                                        <div class="carousel-dots" aria-label="Artículos anteriores: bloques">
+                                            {bloquesAnteriores.map((_, i) => (
+                                                <button class="carousel-dot" type="button" aria-label={`Artículos anteriores: ir al bloque ${i + 1}`} aria-current={i === 0}></button>
+                                            ))}
+                                        </div>
+                                        <button class="carousel-btn next" type="button" title="Bloque siguiente" aria-label="Artículos anteriores: bloque siguiente"><span aria-hidden="true">›</span></button>
+                                    </div>
+                                )}
+                            </div>
+                            <div class="carousel" role="region" aria-label="Artículos anteriores, carrusel" tabindex="0">
+                                <div class="carousel-track">
+                                    {bloquesAnteriores.map((bloque) => (
+                                    <div class="carousel-slide">
+                                    <ul class="posts-list">
+                                {bloque.map((post) => (
+                                    <li class:list={['post-item', { 'post-item-with-image': Boolean(post.data.image) }]} data-search={post.searchText} data-author={post.data.author} data-category={post.data.category.map((c) => c.toLowerCase()).join('|')} data-post-id={post.id}>
+                                <div class="older-post-content">
+                                {post.data.featured && <span class="featured-badge">Destacado</span>}
+                                <h2>
+                                    <a class="post-title-link" href={`/${post.id}/`}>{post.data.title}</a>
+                                </h2>
+                                <div class="post-meta-inline">
+                                    <span class="post-author-line">
+                                        <button class="author-trigger" type="button" aria-label={`Ver biografía de ${post.data.author}`} title={`Abrir biografía de ${post.data.author}`}>
+                                            <img class="post-author-avatar" src={getAuthorImage(post)} alt={`Foto de ${post.data.author}`} width="28" height="28" loading="lazy" decoding="async" />
+                                        </button>
+                                        <span>Por {post.data.author}</span>
+                                        <button class="author-bio-trigger" type="button" data-author-modal={`author-modal-${post.id}`} aria-label={`Ver biografía de ${post.data.author}`} title={`Abrir biografía de ${post.data.author}`}>ver bio</button>
+                                    </span>
+                                    <time class="post-date" datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)} · {post.readingMinutes} min de lectura</time>
+                                </div>
+                                <span class="post-category-list">
+                                    {post.data.category.map((category, index) => (
+                                        <span>
+                                            {index > 0 && <span aria-hidden="true"> / </span>}
+                                            <a class="post-category-item" href={`/categorias/${slugify(category)}/`}>{category}</a>
+                                        </span>
+                                    ))}
+                                </span>
+                                <PostMedia title={post.data.title} image={post.data.image} video={post.video} />
+                                <p class="post-description">{post.data.description}</p>
+                                
+                                <a class="read-more" href={`/${post.id}/`}>Leer artículo →</a>
+                                <div class="author-modal" id={`author-modal-${post.id}`} hidden aria-hidden="true" role="dialog" aria-modal="true">
+                                    <div class="author-modal-card">
+                                        <div class="author-modal-heading">
+                                            <img class="author-modal-image" src={getAuthorImage(post)} alt={`Foto de ${post.data.author}`} width="72" height="72" loading="lazy" decoding="async" />
+                                            <h2>{post.data.author}</h2>
+                                        </div>
+                                        <p>{getAuthorBio(post)}</p>
+                                        <button class="author-modal-close" type="button">Cerrar</button>
+                                    </div>
+                                </div>
+                                </div>
+                                    </li>
+                                ))}
+                            </ul>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+                    )}
+                    {pageCount > 1 && (
+                        <nav class="pagination-container archive-pagination" aria-label="Paginación de artículos">
+                            <span aria-hidden="true"></span>
+                            <a class="pagination-btn next" href="/pagina/2/">
+                                <span class="label">Más antiguos →</span>
+                                <span class="title">Página 2</span>
+                            </a>
+                        </nav>
+                    )}
+                </>
+            )}
+        </main>
+        <ContactForm postTitle="Consulta general del blog" />
+        <SubscribeWidget />
+    </div>
+    <script>
+        import '../scripts/carrusel.js';
+    </script>
+    <script is:inline>
+        /*
+         * Con <ClientRouter /> este inline corre una vez por sesión: el init
+         * se ancla a astro:page-load y re-captura en cada visita el DOM nuevo
+         * (posts, contadores y formularios cambian con el swap). Solo los
+         * binds a document usan AbortController; los de elementos no acumulan
+         * porque el DOM viejo se descarta. La caché del índice de búsqueda
+         * vive en window y sobrevive a las navegaciones.
+         */
+        if (!window.__bitacoraIndexEvitaDoble) {
+            window.__bitacoraIndexEvitaDoble = true;
+            let idxCtrl = new AbortController();
+
+            document.addEventListener('astro:page-load', () => {
+                idxCtrl.abort();
+                idxCtrl = new AbortController();
+                const signal = idxCtrl.signal;
+
+                const searchInput = document.getElementById('blog-search-input');
+                const authorFilter = document.getElementById('blog-author-filter');
+                const categoryFilter = document.getElementById('blog-category-filter');
+                const searchForm = document.getElementById('blog-search-form');
+                const posts = Array.from(document.querySelectorAll('.post-item, .featured-card'));
+                const emptyState = document.getElementById('blog-empty-state');
+                const countEl = document.getElementById('blog-search-count');
+                const countBase = countEl?.textContent || '';
+                const globalResults = document.getElementById('global-search-results');
+                const searchIndexUrl = searchForm?.dataset.indexUrl || '/search-index.json';
+                const siteBaseUrl = searchForm?.dataset.baseUrl || '/';
+
+                const loadGlobalIndex = async () => {
+                    if (window.__bitacoraGlobalIndex) return window.__bitacoraGlobalIndex;
+                    const response = await fetch(searchIndexUrl);
+                    if (!response.ok) throw new Error('No se pudo cargar el índice de búsqueda.');
+                    window.__bitacoraGlobalIndex = (await response.json()).items || [];
+                    return window.__bitacoraGlobalIndex;
+                };
+
+                const renderGlobalResults = (query, selectedAuthor = '', selectedCategory = '') => {
+                    if (!globalResults) return;
+                    const matches = window.__bitacoraGlobalIndex.filter((item) =>
+                        item.text.toLowerCase().includes(query) &&
+                        (!selectedAuthor || item.author === selectedAuthor) &&
+                        (!selectedCategory || (item.category || []).map((c) => c.toLowerCase()).includes(selectedCategory))
+                    );
+                    globalResults.replaceChildren();
+                    if (!query || matches.length === 0) {
+                        globalResults.hidden = true;
+                        return;
+                    }
+                    const heading = document.createElement('strong');
+                    heading.textContent = `Resultados en todo el archivo (${matches.length})`;
+                    globalResults.append(heading);
+                    const list = document.createElement('ul');
+                    matches.slice(0, 8).forEach((item) => {
+                        const li = document.createElement('li');
+                        const link = document.createElement('a');
+                        link.href = `${siteBaseUrl.replace(/\/$/, '')}${item.url}`;
+                        link.textContent = item.title;
+                        li.append(link);
+                        list.append(li);
+                    });
+                    globalResults.append(list);
+                    globalResults.hidden = false;
+                };
+
+                const applyFilters = () => {
+                    const query = (searchInput?.value || '').trim().toLowerCase();
+                    const selectedAuthor = authorFilter?.value || '';
+                    const selectedCategory = categoryFilter?.value || '';
+                    // Set de posts visibles: cuenta artículos únicos (los destacados se repiten en dos carruseles)
+                    const visibles = new Set();
+
+                    posts.forEach((post) => {
+                        const haystack = (post.dataset.search || post.textContent || '').toLowerCase();
+                        const matchesQuery = !query || haystack.includes(query);
+                        const matchesAuthor = !selectedAuthor || (post.dataset.author || '') === selectedAuthor;
+                        const matchesCategory = !selectedCategory || (post.dataset.category || '').split('|').includes(selectedCategory);
+                        const match = matchesQuery && matchesAuthor && matchesCategory;
+                        post.hidden = !match;
+                        if (match) visibles.add(post.dataset.postId || post);
+                    });
+
+                    document.querySelectorAll('.featured-section, .older-posts-section').forEach((section) => {
+                        section.hidden = !section.querySelector('.featured-card:not([hidden]), .post-item:not([hidden])');
+                    });
+
+                    const filtrando = Boolean(query || selectedAuthor || selectedCategory);
+                    if (emptyState) emptyState.hidden = visibles.size !== 0;
+                    if (countEl) {
+                        if (filtrando) {
+                            const label = visibles.size === 1 ? 'elemento' : 'elementos';
+                            countEl.textContent = `${visibles.size} ${label} coincidentes`;
+                        } else {
+                            countEl.textContent = countBase;
+                        }
+                    }
+                    if (query) loadGlobalIndex().then(() => renderGlobalResults(query, selectedAuthor, selectedCategory)).catch(() => {});
+                    else if (globalResults) globalResults.hidden = true;
+                    window.__rebuildCarousels?.();
+                };
+
+                searchInput?.addEventListener('input', applyFilters);
+                authorFilter?.addEventListener('change', applyFilters);
+                categoryFilter?.addEventListener('change', applyFilters);
+                searchForm?.addEventListener('submit', (event) => {
+                    event.preventDefault();
+                    applyFilters();
+                });
+
+                document.querySelectorAll('.author-modal').forEach((modal) => {
+                    modal.hidden = true;
+                    modal.setAttribute('aria-hidden', 'true');
+                });
+
+                document.querySelectorAll('[data-author-modal]').forEach((trigger) => {
+                    const modal = document.getElementById(trigger.dataset.authorModal);
+                    const closeButton = modal?.querySelector('.author-modal-close');
+                    if (!modal || !closeButton) return;
+
+                    const closeModal = () => {
+                        modal.hidden = true;
+                        modal.setAttribute('aria-hidden', 'true');
+                    };
+
+                    const openModal = () => {
+                        document.querySelectorAll('.author-modal').forEach((otherModal) => {
+                            if (otherModal !== modal) {
+                                otherModal.hidden = true;
+                                otherModal.setAttribute('aria-hidden', 'true');
+                            }
+                        });
+                        modal.hidden = false;
+                        modal.setAttribute('aria-hidden', 'false');
+                    };
+
+                    trigger.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (modal.hidden) {
+                            openModal();
+                            return;
+                        }
+                        closeModal();
+                    });
+
+                    closeButton.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        closeModal();
+                    });
+
+                    modal.addEventListener('click', (event) => {
+                        if (event.target === modal) closeModal();
+                    });
+                });
+
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape') {
+                        document.querySelectorAll('.author-modal').forEach((modal) => {
+                            modal.hidden = true;
+                            modal.setAttribute('aria-hidden', 'true');
+                        });
+                    }
+                }, { signal });
+            });
+        }
+    </script>
+    <BackToTop slot="after-footer" />
+</Layout>
