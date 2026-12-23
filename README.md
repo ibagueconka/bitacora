@@ -33,6 +33,14 @@ El sitio está **recién estrenado**: no hay artículos ni autores publicados
 todavía. Para estrenar el primer texto basta con crear un `.mdx` en
 `src/content/blog/`.
 
+### Piezas interactivas
+
+El soporte de piezas interactivas (visores 3D) vive en `src/pages/index.astro`:
+array `piezasInteractivas` con tipo `PiezaInteractiva` y `postRelacionado`
+opcional. Sin artículo asociado, la pieza se pinta como tarjeta «Pieza
+interactiva» con su propio resumen, autor y enlace al visor, aunque el blog no
+tenga posts. Una pieza local se emite solo con `PUBLIC_PIEZA_LOCAL=1`.
+
 ## Variables de entorno
 
 Ver `.env.example`. Ninguna es obligatoria para compilar:

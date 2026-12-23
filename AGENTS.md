@@ -30,9 +30,18 @@ cmd /c npm run build        # solo build
 
 Obra de CCD que se conserva **solo en local** y viaja en `.gitignore`:
 `src/pages/visor/`, `tests/`, `public/models/`, `public/video/`,
-`public/vendor/`, el artículo `un-clavo-soc-ficcion-plastica.mdx` y sus
-imágenes. Se emite en la portada/sitemap solo con `PUBLIC_PIEZA_LOCAL=1`
-en `.env` (gitignored): en CI y producción el sitio se construye sin ella.
+`public/vendor/` y las imágenes de la pieza. Se emite en la portada/sitemap
+solo con `PUBLIC_PIEZA_LOCAL=1` en `.env` (gitignored): en CI y producción
+el sitio se construye sin ella.
+
+**Soporte de piezas interactivas** (se conserva en el repo): en
+`src/pages/index.astro`, el array tipado `piezasInteractivas` pinta la sección
+«Pieza interactiva» aunque no haya artículos en `blog`; `postRelacionado` es
+opcional (solo si la pieza tiene artículo que le preste bio/avatar). La ficha
+de autor enlaza a `/autores/<slug>/` solo si existe en la colección `autores`.
+La pieza de «Un clavo» ya no tiene artículo: se muestra solo como tarjeta que
+abre el visor.
+
 Los tests de Playwright (`tests/visor.spec.ts`, `tests/portada.spec.ts`)
 corren contra el build real con el Chrome del sistema (`channel: 'chrome'`).
 
