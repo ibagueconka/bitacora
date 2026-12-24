@@ -19,6 +19,11 @@
 }
 
 :root {
+  /* Marca del navbar al tamaño de ibaque.org: clamp(104px, 14vw, 152px).
+     --navbar-h deriva de ella para que barra y contenido bajen juntos. */
+  --marca-h: clamp(104px, 14vw, 152px);
+  --navbar-h: calc(var(--marca-h) + 1.5rem);
+
   /* La UI nativa (scrollbars, campos, select) sigue el tema del sitio, no el SO */
   color-scheme: light;
 
@@ -136,7 +141,7 @@ body {
 .breadcrumbs a { color: var(--color-secondary); }
 
 .article-layout { display: block; }
-.toc { position: fixed; right: max(1rem, calc((100vw - 850px) / 2)); top: 84px; z-index: 900; }
+.toc { position: fixed; right: max(1rem, calc((100vw - 850px) / 2)); top: var(--navbar-h); z-index: 900; }
 .toc-toggle { align-items: center; background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 999px; box-shadow: var(--shadow-soft); color: var(--color-text); cursor: pointer; display: inline-flex; font: 700 0.75rem var(--font-sans); gap: 0.35rem; padding: 0.55rem 0.75rem; }
 .toc-toggle:hover { border-color: var(--color-secondary); color: var(--color-secondary); }
 .toc-panel { background: var(--color-bg-alt); border: 1px solid var(--color-border); box-shadow: var(--shadow-soft), inset 2px 0 0 var(--color-secondary); margin-top: 0.5rem; opacity: 1; padding: 1rem; transform: translateY(0); transition: opacity 0.2s ease, transform 0.2s ease, display 0.2s allow-discrete; width: min(280px, calc(100vw - 2rem)); }
@@ -292,7 +297,7 @@ a:hover {
 .blog-container {
   max-width: 850px;
   margin: 0 auto;
-  padding: 95px 1.5rem 0;
+  padding: var(--navbar-h) 1.5rem 0;
 }
 
 .blog-header {

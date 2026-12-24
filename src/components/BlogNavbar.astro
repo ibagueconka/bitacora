@@ -71,7 +71,7 @@ const hayCorreo = Boolean(
     top: 0;
     left: 0;
     width: 100%;
-    height: 65px;
+    height: var(--navbar-h);
     background-color: var(--color-bg, #ffffff);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     border-bottom: 1px solid var(--color-border, #e4d7cf);
@@ -101,7 +101,7 @@ const hayCorreo = Boolean(
   }
 
   .navbar-brand img {
-    height: 46px;
+    height: var(--marca-h);
     margin-right: 0.65rem;
     object-fit: contain;
     width: auto;
@@ -294,7 +294,7 @@ const hayCorreo = Boolean(
     }
 
     .navbar-brand img {
-      height: 42px;
+      height: var(--marca-h);
       margin-right: 0.45rem;
       width: auto;
       transform-origin: left center;
@@ -320,7 +320,7 @@ const hayCorreo = Boolean(
       padding: 0.75rem 1rem 1rem;
       position: absolute;
       right: 0;
-      top: 65px;
+      top: var(--navbar-h);
     }
 
     .navbar-links[data-open='true'] {
