@@ -2,10 +2,12 @@
 /* src/components/BlogNavbar.astro */
 const { contactHref = '/#contacto' } = Astro.props;
 
-// Ingreso al panel propio: solo se muestra si hay PUBLIC_PANEL_URL configurada.
-// Sin ella no hay panel aún y el enlace «Entrar» no se emite.
+// Ingreso al panel: enlace «Entrar» a la landing pública del panel
+// (panel.ibaque.org/). Por ahora el panel redirige esa raíz a /login; cuando
+// existan registros y suscripciones será la página pública de acceso.
+// Solo se muestra si hay PUBLIC_PANEL_URL configurada; sin ella no se emite.
 const panelBase = (import.meta.env.PUBLIC_PANEL_URL || '').replace(/\/+$/, '');
-const entrarHref = panelBase ? `${panelBase}/login` : '';
+const entrarHref = panelBase || '';
 
 // Contacto: sin endpoint de correo (API o Formspree) no hay formulario y el
 // enlace «Contacto» no se emite (mismo criterio que ContactForm).
